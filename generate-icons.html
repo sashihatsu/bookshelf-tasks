@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head><title>Icon Generator</title></head>
+<body style="background:#333;color:#fff;font-family:sans-serif;padding:40px;text-align:center;">
+<h2>BookShelf Tasks - Icon Generator</h2>
+<p>右クリック → 画像を保存 してください</p>
+<div style="display:flex;gap:40px;justify-content:center;margin-top:30px;">
+  <div>
+    <p>icon-192.png (192x192)</p>
+    <canvas id="c192" width="192" height="192"></canvas>
+  </div>
+  <div>
+    <p>icon-512.png (512x512)</p>
+    <canvas id="c512" width="512" height="512"></canvas>
+  </div>
+</div>
+<script>
+function drawIcon(canvas) {
+  const s = canvas.width;
+  const ctx = canvas.getContext('2d');
+  // Background
+  ctx.fillStyle = '#1a1410';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, s, s, s * 0.18);
+  ctx.fill();
+
+  // Shelf
+  const shelfY = s * 0.72;
+  ctx.fillStyle = '#8B6914';
+  ctx.fillRect(s * 0.1, shelfY, s * 0.8, s * 0.06);
+  ctx.fillStyle = '#6B4F10';
+  ctx.fillRect(s * 0.1, shelfY + s * 0.06, s * 0.8, s * 0.02);
+
+  // Books
+  const books = [
+    { color: '#c0392b', x: 0.18, w: 0.10, h: 0.38 },
+    { color: '#2980b9', x: 0.30, w: 0.12, h: 0.44 },
+    { color: '#8e44ad', x: 0.44, w: 0.09, h: 0.36 },
+    { color: '#27ae60', x: 0.55, w: 0.11, h: 0.42 },
+    { color: '#e8c170', x: 0.68, w: 0.13, h: 0.48 },
+  ];
+  books.forEach(b => {
+    const bx = s * b.x;
+    const bw = s * b.w;
+    const bh = s * b.h;
+    const by = shelfY - bh;
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, s * 0.01);
+    ctx.fill();
+    // Spine line
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = s * 0.005;
+    ctx.beginPath();
+    ctx.moveTo(bx + bw * 0.2, by + s * 0.03);
+    ctx.lineTo(bx + bw * 0.8, by + s * 0.03);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx + bw * 0.2, by + bh - s * 0.03);
+    ctx.lineTo(bx + bw * 0.8, by + bh - s * 0.03);
+    ctx.stroke();
+  });
+}
+
+drawIcon(document.getElementById('c192'));
+drawIcon(document.getElementById('c512'));
+
+// Auto-download as PNG
+['c192','c512'].forEach(id => {
+  const canvas = document.getElementById(id);
+  const size = canvas.width;
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `icon-${size}.png`;
+    a.click();
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BookShelf Tasks</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BookShelf">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta property="og:title" content="BookShelf Tasks">
+<meta property="og:description" content="プロジェクトを本に、タスクをページに。ビジュアルタスク管理アプリ。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/icon-512.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Playfair+Display:wght@700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --shelf-wood: #8B6914;
+    --shelf-wood-dark: #6B4F10;
+    --shelf-shadow: rgba(0,0,0,0.4);
+    --bg: #1a1410;
+    --bg-light: #2a2018;
+    --text: #f0e6d3;
+    --text-dim: #a89880;
+    --accent: #e8c170;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header { text-align: center; padding: 40px 20px 20px; }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem;
+    color: var(--accent);
+    letter-spacing: 2px;
+  }
+  header p { color: var(--text-dim); margin-top: 6px; font-size: 0.9rem; }
+
+  .stats-bar {
+    display: flex; justify-content: center; gap: 32px;
+    padding: 16px; margin: 0 auto 10px; max-width: 600px;
+  }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'Playfair Display', serif; font-size: 1.8rem; color: var(--accent); }
+  .stat-label { font-size: 0.75rem; color: var(--text-dim); }
+
+  /* ===== BOOKSHELF ===== */
+  .shelf-section { max-width: 900px; margin: 0 auto 20px; padding: 0 20px; }
+  .shelf-label {
+    font-size: 0.8rem; color: var(--text-dim);
+    margin-bottom: 8px; padding-left: 10px; letter-spacing: 1px;
+  }
+  .shelf {
+    position: relative; min-height: 210px;
+    padding: 20px 20px 0;
+    display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+  }
+  .shelf::after {
+    content: ''; position: absolute;
+    bottom: 0; left: 0; right: 0; height: 18px;
+    background: linear-gradient(180deg, var(--shelf-wood) 0%, var(--shelf-wood-dark) 100%);
+    border-radius: 0 0 4px 4px;
+    box-shadow: 0 4px 12px var(--shelf-shadow);
+  }
+  .shelf::before {
+    content: ''; position: absolute;
+    bottom: 16px; left: 0; right: 0; height: 4px;
+    background: var(--shelf-wood-dark); z-index: 1;
+  }
+
+  /* ===== BOOK (spine on shelf) ===== */
+  .book {
+    position: relative; z-index: 2; cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border-radius: 3px 6px 6px 3px;
+    min-height: 170px;
+    box-shadow: 2px 2px 6px rgba(0,0,0,0.5), inset -2px 0 4px rgba(0,0,0,0.2);
+    overflow: hidden;
+    display: flex; align-items: stretch;
+  }
+  .book:hover {
+    transform: translateY(-10px) scale(1.03);
+    box-shadow: 4px 6px 18px rgba(0,0,0,0.6);
+  }
+  .book-spine {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .book-spine-text {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-height: calc(100% - 24px);
+    padding: 0 2px;
+  }
+  .book-spine-line-top, .book-spine-line-bottom {
+    position: absolute; left: 10%; right: 10%; height: 2px;
+    background: rgba(255,255,255,0.2); border-radius: 1px;
+  }
+  .book-spine-line-top { top: 8px; }
+  .book-spine-line-bottom { bottom: 8px; }
+  .book-progress-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 100%;
+    background: rgba(255,255,255,0.08);
+    transform-origin: bottom;
+    transition: transform 0.4s ease;
+    pointer-events: none;
+  }
+  .book.completed { opacity: 0.85; filter: saturate(0.7) brightness(1.1); }
+  .book.completed .book-spine::after {
+    content: ''; position: absolute; top: 8px; left: 50%;
+    transform: translateX(-50%);
+    width: 12px; height: 12px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 50%; border: 2px solid rgba(255,255,255,0.4);
+  }
+
+  .add-book {
+    position: relative; z-index: 2;
+    min-height: 170px; width: 42px;
+    border: 2px dashed rgba(255,255,255,0.15);
+    border-radius: 3px 6px 6px 3px;
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.25s ease;
+    color: var(--text-dim); font-size: 1.5rem;
+  }
+  .add-book:hover {
+    border-color: var(--accent); color: var(--accent);
+    background: rgba(232,193,112,0.05); transform: translateY(-5px);
+  }
+
+  .empty-hint {
+    position: relative; z-index: 2;
+    color: var(--text-dim); font-size: 0.8rem;
+    padding: 20px; text-align: center; width: 100%;
+  }
+
+  /* ===== MODAL OVERLAY ===== */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75); z-index: 100;
+    align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.active { display: flex; }
+
+  /* ===== OPENED BOOK (Page flip UI) ===== */
+  .open-book {
+    width: 90%; max-width: 680px;
+    animation: bookOpen 0.4s ease;
+    display: flex; flex-direction: column;
+  }
+  @keyframes bookOpen {
+    from { opacity: 0; transform: scale(0.9) rotateY(-10deg); }
+    to { opacity: 1; transform: scale(1) rotateY(0); }
+  }
+
+  .open-book-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px;
+    border-radius: 12px 12px 0 0;
+    /* color set dynamically */
+  }
+  .open-book-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem; color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .open-book-header-right {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .open-book-header .progress-label {
+    font-size: 0.8rem; color: rgba(255,255,255,0.7);
+  }
+  .open-book-close {
+    background: rgba(255,255,255,0.15); border: none;
+    color: #fff; font-size: 1.2rem; cursor: pointer;
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  .open-book-close:hover { background: rgba(255,255,255,0.3); }
+
+  .open-book-body {
+    background: #faf6ee;
+    min-height: 400px; max-height: 70vh;
+    display: flex; flex-direction: column;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    position: relative;
+  }
+
+  /* Page navigation */
+  .page-nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; padding: 10px 24px;
+    background: #f0ebe0;
+    border-bottom: 1px solid #ddd5c5;
+  }
+  .page-nav button {
+    background: none; border: none;
+    color: #8a7e6a; font-size: 1.2rem; cursor: pointer;
+    padding: 4px 12px; border-radius: 6px; transition: all 0.2s;
+  }
+  .page-nav button:hover:not(:disabled) { background: #e8e0d0; color: #4a3f2f; }
+  .page-nav button:disabled { opacity: 0.3; cursor: default; }
+  .page-nav .page-info {
+    font-size: 0.8rem; color: #8a7e6a;
+    min-width: 80px; text-align: center;
+  }
+
+  /* Pages container */
+  .pages-viewport {
+    flex: 1; overflow-y: auto; position: relative;
+  }
+  .page {
+    display: none;
+    padding: 24px 32px;
+    min-height: 300px;
+    animation: pageFlip 0.3s ease;
+  }
+  .page.active { display: block; }
+  @keyframes pageFlip {
+    from { opacity: 0; transform: translateX(30px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Page lines (notebook style) */
+  .page-content {
+    background-image: repeating-linear-gradient(
+      transparent, transparent 31px, #e8e0d0 31px, #e8e0d0 32px
+    );
+    min-height: 250px;
+  }
+
+  /* Task on a page */
+  .page-task {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 6px 0; line-height: 32px;
+    border-bottom: none;
+  }
+  .page-task-check {
+    width: 22px; height: 22px; margin-top: 5px;
+    border-radius: 4px;
+    border: 2px solid #bbb3a0;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: none; color: transparent;
+    font-size: 0.8rem; transition: all 0.2s;
+  }
+  .page-task-check:hover { border-color: #7a6f5a; }
+  .page-task-check.done {
+    background: #6aab6e; border-color: #6aab6e; color: #fff;
+  }
+  .page-task-text {
+    flex: 1; font-size: 0.95rem; color: #3a3228;
+    transition: all 0.25s;
+  }
+  .page-task-text.done {
+    text-decoration: line-through;
+    color: #b0a898;
+  }
+  .page-task-delete {
+    background: none; border: none; color: transparent;
+    cursor: pointer; font-size: 0.85rem;
+    padding: 4px 6px; border-radius: 4px; transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .page-task:hover .page-task-delete { color: #bbb3a0; }
+  .page-task-delete:hover { color: #c0392b !important; background: rgba(192,57,43,0.08); }
+
+  /* Page type badges */
+  .page-section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+  }
+  .page-section-label.todo { color: #7a6f5a; border-bottom: 2px solid #ddd5c5; }
+  .page-section-label.done-label { color: #6aab6e; border-bottom: 2px solid #c5e0c5; }
+
+  /* Empty page */
+  .page-empty {
+    color: #bbb3a0;
+    text-align: center;
+    padding: 40px 0;
+    font-size: 0.9rem;
+    font-style: italic;
+  }
+
+  /* Add task (inside book) */
+  .book-add-task {
+    display: flex; gap: 8px;
+    padding: 12px 24px;
+    background: #f0ebe0;
+    border-top: 1px solid #ddd5c5;
+  }
+  .book-add-input {
+    flex: 1;
+    background: #faf6ee;
+    border: 1px solid #ddd5c5;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #3a3228;
+    font-size: 0.9rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .book-add-input:focus { border-color: #b0a080; }
+  .book-add-input::placeholder { color: #c0b8a8; }
+  .book-add-btn {
+    background: #6aab6e; color: #fff; border: none;
+    border-radius: 8px; padding: 10px 16px;
+    font-weight: 700; cursor: pointer;
+    font-size: 0.9rem; transition: all 0.2s;
+    font-family: inherit;
+  }
+  .book-add-btn:hover { filter: brightness(1.1); }
+
+  /* Book footer actions */
+  .book-footer {
+    display: flex; gap: 8px;
+    padding: 10px 24px;
+    background: #e8e0d0;
+    border-radius: 0 0 12px 12px;
+  }
+  .book-footer button {
+    flex: 1; padding: 8px;
+    border-radius: 8px;
+    border: 1px solid #ccc4b0;
+    background: rgba(255,255,255,0.4);
+    color: #7a6f5a;
+    cursor: pointer; font-size: 0.8rem;
+    font-family: inherit; transition: all 0.2s;
+  }
+  .book-footer button:hover { background: rgba(255,255,255,0.7); color: #4a3f2f; }
+  .book-footer .danger:hover { background: rgba(192,57,43,0.1); color: #c0392b; border-color: rgba(192,57,43,0.3); }
+
+  /* ===== NEW BOOK MODAL ===== */
+  .new-book-modal {
+    background: var(--bg-light);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    width: 90%; max-width: 420px;
+    padding: 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: modalIn 0.3s ease;
+  }
+  @keyframes modalIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .new-book-modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem; color: var(--accent); margin-bottom: 20px;
+  }
+  .form-label {
+    font-size: 0.8rem; color: var(--text-dim);
+    margin-bottom: 6px; margin-top: 16px; display: block;
+  }
+  .form-input {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; padding: 10px 14px;
+    color: var(--text); font-size: 0.9rem;
+    font-family: inherit; outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .form-input::placeholder { color: rgba(255,255,255,0.2); }
+  .color-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .color-swatch {
+    width: 32px; height: 32px; border-radius: 50%;
+    cursor: pointer; border: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.3); }
+  .form-actions { display: flex; gap: 8px; margin-top: 24px; }
+  .form-actions button {
+    flex: 1; padding: 10px; border-radius: 8px;
+    font-family: inherit; font-size: 0.9rem; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: var(--bg); border: none; font-weight: 700; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary { background: none; border: 1px solid rgba(255,255,255,0.1); color: var(--text-dim); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.06); }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.6rem; }
+    .open-book { width: 96%; }
+    .page { padding: 16px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BookShelf Tasks</h1>
+  <p>プロジェクトを本に、タスクをページに。</p>
+</header>
+
+<div class="stats-bar">
+  <div class="stat">
+    <div class="stat-num" id="stat-books">0</div>
+    <div class="stat-label">PROJECTS</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num" id="stat-tasks">0</div>
+    <div class="stat-label">TASKS</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num" id="stat-done">0</div>
+    <div class="stat-label">COMPLETED</div>
+  </div>
+</div>
+
+<div class="shelf-section">
+  <div class="shelf-label">IN PROGRESS</div>
+  <div class="shelf" id="shelf-active"></div>
+</div>
+
+<div class="shelf-section">
+  <div class="shelf-label">COMPLETED</div>
+  <div class="shelf" id="shelf-done"></div>
+</div>
+
+<!-- Book Detail Modal -->
+<div class="modal-overlay" id="book-modal">
+  <div class="open-book" id="open-book">
+    <div class="open-book-header" id="open-book-header">
+      <h2 id="modal-title"></h2>
+      <div class="open-book-header-right">
+        <span class="progress-label" id="modal-progress-label"></span>
+        <button class="open-book-close" onclick="closeModal()">&times;</button>
+      </div>
+    </div>
+    <div class="open-book-body">
+      <div class="page-nav">
+        <button id="prev-page" onclick="flipPage(-1)">&larr;</button>
+        <span class="page-info" id="page-info">1 / 1</span>
+        <button id="next-page" onclick="flipPage(1)">&rarr;</button>
+      </div>
+      <div class="pages-viewport" id="pages-viewport"></div>
+      <div class="book-add-task">
+        <input class="book-add-input" id="new-task-input" placeholder="新しいタスクを追加..." />
+        <button class="book-add-btn" onclick="addTask()">追加</button>
+      </div>
+    </div>
+    <div class="book-footer">
+      <button onclick="editBookName()">名前変更</button>
+      <button onclick="archiveBook()" id="archive-btn">完了にする</button>
+      <button class="danger" onclick="deleteBook()">削除</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Book Modal -->
+<div class="modal-overlay" id="new-book-modal">
+  <div class="new-book-modal">
+    <h2>新しいプロジェクト</h2>
+    <label class="form-label">プロジェクト名</label>
+    <input class="form-input" id="new-book-name" placeholder="例: AI導入支援" />
+    <label class="form-label">カラー</label>
+    <div class="color-picker" id="color-picker"></div>
+    <div class="form-actions">
+      <button class="btn-secondary" onclick="closeNewBookModal()">キャンセル</button>
+      <button class="btn-primary" onclick="createBook()">作成</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BOOK_COLORS = [
+  { bg: 'linear-gradient(135deg, #c0392b, #96281B)', flat: '#c0392b' },
+  { bg: 'linear-gradient(135deg, #2980b9, #1a5276)', flat: '#2980b9' },
+  { bg: 'linear-gradient(135deg, #27ae60, #1a7a42)', flat: '#27ae60' },
+  { bg: 'linear-gradient(135deg, #8e44ad, #6c3483)', flat: '#8e44ad' },
+  { bg: 'linear-gradient(135deg, #d35400, #a04000)', flat: '#d35400' },
+  { bg: 'linear-gradient(135deg, #2c3e50, #1a252f)', flat: '#2c3e50' },
+  { bg: 'linear-gradient(135deg, #16a085, #0e6655)', flat: '#16a085' },
+  { bg: 'linear-gradient(135deg, #c9a227, #8B6914)', flat: '#c9a227' },
+  { bg: 'linear-gradient(135deg, #e84393, #a52d6b)', flat: '#e84393' },
+  { bg: 'linear-gradient(135deg, #6c5ce7, #4834a8)', flat: '#6c5ce7' },
+];
+
+const TASKS_PER_PAGE = 6;
+let data = JSON.parse(localStorage.getItem('bookshelf-tasks') || '{"books":[]}');
+let currentBookId = null;
+let selectedColor = 0;
+let currentPage = 0;
+
+function save() { localStorage.setItem('bookshelf-tasks', JSON.stringify(data)); }
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function getProgress(book) {
+  if (!book.tasks.length) return 0;
+  return Math.round(book.tasks.filter(t => t.done).length / book.tasks.length * 100);
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ===== Render Shelf =====
+function render() {
+  const activeShelf = document.getElementById('shelf-active');
+  const doneShelf = document.getElementById('shelf-done');
+  const activeBooks = data.books.filter(b => !b.archived);
+  const doneBooks = data.books.filter(b => b.archived);
+
+  const totalTasks = data.books.reduce((s, b) => s + b.tasks.length, 0);
+  const doneTasks = data.books.reduce((s, b) => s + b.tasks.filter(t => t.done).length, 0);
+  document.getElementById('stat-books').textContent = data.books.length;
+  document.getElementById('stat-tasks').textContent = totalTasks;
+  document.getElementById('stat-done').textContent = doneTasks;
+
+  activeShelf.innerHTML = '';
+  if (!activeBooks.length) {
+    activeShelf.innerHTML = '<div class="empty-hint">＋ ボタンで最初のプロジェクトを追加しよう</div>';
+  }
+  activeBooks.forEach(b => activeShelf.appendChild(makeBookEl(b)));
+  const addBtn = document.createElement('div');
+  addBtn.className = 'add-book';
+  addBtn.innerHTML = '+';
+  addBtn.onclick = openNewBookModal;
+  activeShelf.appendChild(addBtn);
+
+  doneShelf.innerHTML = '';
+  if (!doneBooks.length) {
+    doneShelf.innerHTML = '<div class="empty-hint">完了したプロジェクトがここに並びます</div>';
+  }
+  doneBooks.forEach(b => doneShelf.appendChild(makeBookEl(b)));
+}
+
+function makeBookEl(book) {
+  const progress = getProgress(book);
+  const tc = book.tasks.length;
+  const w = Math.min(44 + tc * 4, 80);
+  const h = Math.max(170, 150 + tc * 3);
+
+  const el = document.createElement('div');
+  el.className = 'book' + (book.archived ? ' completed' : '');
+  el.style.width = w + 'px';
+  el.style.height = h + 'px';
+  el.style.background = BOOK_COLORS[book.color]?.bg || BOOK_COLORS[0].bg;
+  el.onclick = () => openBook(book.id);
+
+  el.innerHTML = `
+    <div class="book-progress-bar" style="transform: scaleY(${progress / 100})"></div>
+    <div class="book-spine">
+      <div class="book-spine-line-top"></div>
+      <div class="book-spine-text">${escHtml(book.name)}</div>
+      <div class="book-spine-line-bottom"></div>
+    </div>
+  `;
+  return el;
+}
+
+// ===== Open Book (page flip) =====
+function openBook(id) {
+  const book = data.books.find(b => b.id === id);
+  if (!book) return;
+  currentBookId = id;
+  currentPage = 0;
+
+  const color = BOOK_COLORS[book.color] || BOOK_COLORS[0];
+  document.getElementById('open-book-header').style.background = color.bg;
+  document.getElementById('modal-title').textContent = book.name;
+  document.getElementById('archive-btn').textContent = book.archived ? '進行中に戻す' : '完了にする';
+
+  renderPages();
+  document.getElementById('book-modal').classList.add('active');
+  setTimeout(() => document.getElementById('new-task-input').focus(), 100);
+}
+
+function renderPages() {
+  const book = data.books.find(b => b.id === currentBookId);
+  if (!book) return;
+
+  const progress = getProgress(book);
+  const done = book.tasks.filter(t => t.done).length;
+  document.getElementById('modal-progress-label').textContent =
+    book.tasks.length ? `${done}/${book.tasks.length} (${progress}%)` : '';
+
+  // Split tasks into: undone first, done last
+  const undone = book.tasks.filter(t => !t.done);
+  const doneList = book.tasks.filter(t => t.done);
+
+  // Build pages: each page has up to TASKS_PER_PAGE items
+  // Page structure: undone tasks pages, then done tasks pages
+  const pages = [];
+
+  if (!undone.length && !doneList.length) {
+    pages.push({ type: 'empty' });
+  } else {
+    // Undone pages
+    for (let i = 0; i < undone.length; i += TASKS_PER_PAGE) {
+      pages.push({ type: 'todo', tasks: undone.slice(i, i + TASKS_PER_PAGE) });
+    }
+    // Done pages
+    for (let i = 0; i < doneList.length; i += TASKS_PER_PAGE) {
+      pages.push({ type: 'done', tasks: doneList.slice(i, i + TASKS_PER_PAGE) });
+    }
+  }
+
+  // Clamp currentPage
+  if (currentPage >= pages.length) currentPage = pages.length - 1;
+  if (currentPage < 0) currentPage = 0;
+
+  const viewport = document.getElementById('pages-viewport');
+  viewport.innerHTML = '';
+
+  pages.forEach((pg, idx) => {
+    const pageEl = document.createElement('div');
+    pageEl.className = 'page' + (idx === currentPage ? ' active' : '');
+
+    if (pg.type === 'empty') {
+      pageEl.innerHTML = '<div class="page-content"><div class="page-empty">タスクを追加して<br>ページを埋めよう</div></div>';
+    } else {
+      const label = pg.type === 'todo'
+        ? '<div class="page-section-label todo">TODO</div>'
+        : '<div class="page-section-label done-label">DONE</div>';
+
+      const tasksHtml = pg.tasks.map(t => `
+        <div class="page-task">
+          <button class="page-task-check ${t.done ? 'done' : ''}" onclick="toggleTask('${t.id}')">${t.done ? '&#10003;' : ''}</button>
+          <span class="page-task-text ${t.done ? 'done' : ''}">${escHtml(t.text)}</span>
+          <button class="page-task-delete" onclick="deleteTask('${t.id}')">&#10005;</button>
+        </div>
+      `).join('');
+
+      pageEl.innerHTML = `<div class="page-content">${label}${tasksHtml}</div>`;
+    }
+    viewport.appendChild(pageEl);
+  });
+
+  // Page nav
+  document.getElementById('page-info').textContent = `${currentPage + 1} / ${pages.length}`;
+  document.getElementById('prev-page').disabled = currentPage === 0;
+  document.getElementById('next-page').disabled = currentPage >= pages.length - 1;
+}
+
+function flipPage(dir) {
+  currentPage += dir;
+  renderPages();
+}
+
+function closeModal() {
+  document.getElementById('book-modal').classList.remove('active');
+  currentBookId = null;
+  render();
+}
+
+function addTask() {
+  const input = document.getElementById('new-task-input');
+  const text = input.value.trim();
+  if (!text || !currentBookId) return;
+  const book = data.books.find(b => b.id === currentBookId);
+  book.tasks.push({ id: genId(), text, done: false });
+  input.value = '';
+  save();
+  // Go to last todo page (where the new task will appear)
+  const undoneCount = book.tasks.filter(t => !t.done).length;
+  currentPage = Math.floor((undoneCount - 1) / TASKS_PER_PAGE);
+  renderPages();
+  input.focus();
+}
+
+function toggleTask(taskId) {
+  const book = data.books.find(b => b.id === currentBookId);
+  const task = book.tasks.find(t => t.id === taskId);
+  task.done = !task.done;
+  save();
+  renderPages();
+}
+
+function deleteTask(taskId) {
+  const book = data.books.find(b => b.id === currentBookId);
+  book.tasks = book.tasks.filter(t => t.id !== taskId);
+  save();
+  renderPages();
+}
+
+function editBookName() {
+  const book = data.books.find(b => b.id === currentBookId);
+  const name = prompt('プロジェクト名:', book.name);
+  if (name && name.trim()) {
+    book.name = name.trim();
+    save();
+    document.getElementById('modal-title').textContent = book.name;
+  }
+}
+
+function archiveBook() {
+  const book = data.books.find(b => b.id === currentBookId);
+  book.archived = !book.archived;
+  save();
+  closeModal();
+}
+
+function deleteBook() {
+  if (!confirm('このプロジェクトを削除しますか？')) return;
+  data.books = data.books.filter(b => b.id !== currentBookId);
+  save();
+  closeModal();
+}
+
+// ===== New Book Modal =====
+function openNewBookModal() {
+  selectedColor = Math.floor(Math.random() * BOOK_COLORS.length);
+  renderColorPicker();
+  document.getElementById('new-book-name').value = '';
+  document.getElementById('new-book-modal').classList.add('active');
+  document.getElementById('new-book-name').focus();
+}
+
+function closeNewBookModal() {
+  document.getElementById('new-book-modal').classList.remove('active');
+}
+
+function renderColorPicker() {
+  const picker = document.getElementById('color-picker');
+  picker.innerHTML = '';
+  BOOK_COLORS.forEach((c, i) => {
+    const swatch = document.createElement('div');
+    swatch.className = 'color-swatch' + (i === selectedColor ? ' selected' : '');
+    swatch.style.background = c.bg;
+    swatch.onclick = () => { selectedColor = i; renderColorPicker(); };
+    picker.appendChild(swatch);
+  });
+}
+
+function createBook() {
+  const name = document.getElementById('new-book-name').value.trim();
+  if (!name) return;
+  data.books.push({
+    id: genId(), name, color: selectedColor,
+    tasks: [], archived: false, createdAt: new Date().toISOString(),
+  });
+  save();
+  closeNewBookModal();
+  render();
+}
+
+// ===== Keyboard =====
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeNewBookModal(); }
+  if (currentBookId) {
+    if (e.key === 'ArrowLeft') flipPage(-1);
+    if (e.key === 'ArrowRight') flipPage(1);
+  }
+});
+document.getElementById('new-task-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addTask();
+});
+document.getElementById('new-book-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') createBook();
+});
+
+document.getElementById('book-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.getElementById('new-book-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeNewBookModal();
+});
+
+render();
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
+</body>
+</html>
