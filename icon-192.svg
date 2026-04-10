@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="34" fill="#1a1410"/>
+  <rect x="19" y="138" width="154" height="12" rx="2" fill="#8B6914"/>
+  <rect x="19" y="150" width="154" height="4" rx="1" fill="#6B4F10"/>
+  <rect x="35" y="65" width="19" height="73" rx="2" fill="#c0392b"/>
+  <rect x="58" y="55" width="23" height="83" rx="2" fill="#2980b9"/>
+  <rect x="85" y="69" width="17" height="69" rx="2" fill="#8e44ad"/>
+  <rect x="106" y="58" width="21" height="80" rx="2" fill="#27ae60"/>
+  <rect x="131" y="46" width="25" height="92" rx="2" fill="#e8c170"/>
+  <line x1="39" y1="71" x2="50" y2="71" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+  <line x1="63" y1="61" x2="76" y2="61" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+  <line x1="89" y1="75" x2="98" y2="75" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+  <line x1="111" y1="64" x2="122" y2="64" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+  <line x1="136" y1="52" x2="151" y2="52" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+</svg>
